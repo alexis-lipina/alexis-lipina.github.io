@@ -1,0 +1,98 @@
+---
+layout: post
+title: Fluids 1
+description: Setting up texture simulation in Godot
+image: assets/images/ShaderOptimizationViewmode.png
+published: true
+---
+
+For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I was curious to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". Here I'll document my journey to an interactive, texture-based fluid simulation.
+
+(put a peek at the final result here)
+
+This article will be limited to 2D simulations. Initially I was hoping to explore both 2D (texture-based) and 3D (particle-based) approaches to fluid simulation, but as the month went on, it became apparent that 3D was far beyond the scope of what I could meaningfully explore in this timeframe. Besides, I learned there's a surprising amount you can pull off with just 2D textures & shaders.
+
+## Basic Fluid Visuals
+
+I figured I'd start with something easy to *dip my toes in*. I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials just so happen to be a guide to a simple water material.
+
+<video src="../../../assets/images/fluids/basic_noninteractive.mp4" autoplay muted loop controls width="100%"></video>
+
+This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to 1) blend between a "shallow" and "deep" color, and 2) make a little ripple/shoreline effect. Godot's variant of GLSL is pretty flexible, & while I work much faster with Unreal's material graph, writing shaders in Godot comes pretty naturally, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders for i.e. Unity w/ CG/HLSL in Visual Studio did not.
+
+## Simulation
+
+Our goal with a 2D texture-based fluid is to have some simulation that can be interacted with and change over time. There are two primary components that will build our simulation: 1) a texture, functioning as a grid of cells that store some data about the simulation over time, and 2) a shader, functioning as a simple ruleset for how each grid cell's data changes over time, typically based on neighboring grid data. 
+
+Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/en/stable/classes/class_drawabletexture2d.html), Godot's runtime-modifyable texture (analogous to RenderTexture in Unity, or RenderTargets in Unreal). DrawableTextures have a family of `blit` functions which write an input texture to a section of the DrawableTexture, optionally using a [texture blit shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/texture_blit_shader.html) to dictate the exact way the input texture affects the drawable texture. This blit shader will be where we store our simulation logic. Every frame, we will blit a DrawableTexture2D to itself using our simulation shader.
+
+## Double-Buffering and Self-Drawing
+
+The first problem you'll run into when trying to stand this up is that generally its not a good idea to write to the same texture you're reading from in a shader. In fact, usually your graphics pipeline straight up won't let you. In Godot, you'll get an error if you tell a DrawableTexture2D to blit to itself. Even if you could, it would be a bad idea because of race conditions as a result of GPU parallelism. If each pixel cares about the state of other pixels (i.e. its neighbors), then for some pixels you'll be reading previous-frame's data, and for others you'll be reading next-frame's data that you already wrote to in this pass. Bad idea on all fronts. (NOTE that this is not a hard limitation w/ compute shaders, and approaches like red-black checkerboard parallelism can avoid race conditions, but thats *beyond the scope of this article*.)
+
+The solution is **double-buffering**, also known as ping-pong buffering. Essentially you have two textures that play leapfrog with one another, each taking turns being the "next" and the "previous". Below is an outline of what the core of our double-buffered texture simulation loop looks like in GDScript. Ping write to pong through the blit material, then pong writes to ping through the blit material, etc.
+
+```gdscript
+@export var simulation_blit_material : ShaderMaterial
+@export var texture_size : int = 256 # textures should be square & power-of-two
+var full_texture_rect : Rect2i;
+var texture_ping : DrawableTexture2D
+var texture_pong : DrawableTexture2D
+var ping = true;
+
+func _ready():
+  var ping = true;
+  texture_ping.setup(texture_size, texture_size, ...)
+  texture_pong.setup(texture_size, texture_size, ...)
+  full_texture_rect = Rect2i(Vector2i.ZERO, Vector2i(texture_size, texture_size));
+  return
+
+func _process(delta: float) -> void:
+  var texture_next = texture_ping if ping else texture_pong
+  var texture_prev = texture_pong if ping else texture_ping
+  ping = !ping
+  texture_next.blit_rect(full_texture_rect, waves_paint_texture_pos, Color.WHITE, simulation_blit_material)
+  return
+```
+
+And below is an extremely simple blit shader that just writes pixels in `previous_texture` directly to the output DrawableTexture.
+
+```glsl
+shader_type texture_blit;
+render_mode blend_disabled;
+
+uniform sampler2D previous_texture : hint_blit_source0;
+
+void blit() {
+  COLOR0 = texture(previous_texture, UV);
+}
+```
+
+We also want to be able to pass in arbitrary data from outside the simulation, such as the player wading through the water. For the time being, we will do this by drawing an image to the simulation texture based on the position of our character and the position & orientation of the fluid surface. The `DrawableTexture2D.blit_rect()` function is great to this end, because you can specify the exact location and size of the image you want to draw. This requires you to do a bit of transform math to convert the position of your object to a position. Here's the one I wrote for this project, which assumes we're drawing to Godot's PlaneMesh on a MeshInstance3D
+
+```gdscript
+extends MeshInstance3D
+# ...
+func get_draw_rect(radius : float) -> Rect2: #radius is in pixels
+  var plane_size : Vector2 = Vector2.ONE
+  if mesh is PlaneMesh:
+    plane_size = mesh.size
+	
+  var local_pos3 : Vector3 = to_local(player.global_position)
+  var local_pos = Vector2(local_pos3.x, local_pos3.z)
+  # origin is in the center on a plane, but is in the top left corner in UV coordinate space.
+  local_pos += plane_size / 2 
+  # drawable_size is the width of the drawable texture (assuming square)
+  var texture_pos : Vector2 = local_pos * drawable_size / plane_size
+  # again, translating origin, but for our drawn image
+  texture_pos -= Vector2.ONE * radius;
+  return Rect2(texture_pos, Vector2(radius*2,radius*2))
+```
+
+Importantly, when blitting some input texture to our simulation texture, we should NOT use the simulation blit shader. Our simulation shader is strictly for advancing the entire simulation space forward a step using our ping pong textures, whereas here we are writing specific data directly to a specific sub-region of the DrawableTexture. Currently we dont have any simulation logic in our simulation blit shader, but when we do, we don't want to run that logic twice for the region being drawn to. You can simply pass no shader to the blit function, but I would recommend still having a custom blit shader for this so you can control the specific way your input texture blends with the simulation texture. The default way that blit blends textures is `mix`, which blends input and output pixels based on input pixel alpha, which may be undesireable especially if you're storing specific data in your alpha channel.
+
+This, using a simple radial GradientTexture2D whipped up in Godot lets us paint a blurry circle around our player's position onto the "fluid" surface. 
+
+(video here? forgot to capture, would be a small pain to setup but I think the demos for this section are pretty weak atm)
+
+It's cool that we've got a texture we can draw to over time, but it's a bit boring! **[Check out Part 2]({% post_url 2016-8-27-fluids-2-simulations %})** of this series, where we'll build up some complex fluid advection and wave propagation simulations.
