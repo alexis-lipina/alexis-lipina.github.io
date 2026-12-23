@@ -2,7 +2,7 @@
 layout: post
 title: Fluids 1
 description: Setting up texture simulation in Godot
-image: assets/images/ShaderOptimizationViewmode.png
+image: assets/images/fluids/fluids-1-cover.png
 published: true
 ---
 
@@ -12,6 +12,8 @@ For a long time I've been fascinated by fluid simulations as a techart problem, 
 
 This article will be limited to 2D simulations. Initially I was hoping to explore both 2D (texture-based) and 3D (particle-based) approaches to fluid simulation, but as the month went on, it became apparent that 3D was far beyond the scope of what I could meaningfully explore in this timeframe. Besides, I learned there's a surprising amount you can pull off with just 2D textures & shaders.
 
+This article, Part 1, primarily walks through initial setup of a double-buffered self-drawing texture simulation. **[See Part 2]({% post_url 2016-8-27-fluids-2-simulations %})** to skip ahead to some actual fluid simulation implementations.
+
 ## Basic Fluid Visuals
 
 I figured I'd start with something easy to *dip my toes in*. I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials just so happen to be a guide to a simple water material.
@@ -20,11 +22,15 @@ I figured I'd start with something easy to *dip my toes in*. I'm intimately fami
 
 This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to 1) blend between a "shallow" and "deep" color, and 2) make a little ripple/shoreline effect. Godot's variant of GLSL is pretty flexible, & while I work much faster with Unreal's material graph, writing shaders in Godot comes pretty naturally, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders for i.e. Unity w/ CG/HLSL in Visual Studio did not.
 
-## Simulation
+This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it. There's no waves, displacement, currents, splashing, etc. that would be expected from a real fluid.
 
-Our goal with a 2D texture-based fluid is to have some simulation that can be interacted with and change over time. There are two primary components that will build our simulation: 1) a texture, functioning as a grid of cells that store some data about the simulation over time, and 2) a shader, functioning as a simple ruleset for how each grid cell's data changes over time, typically based on neighboring grid data. 
+## Simulation Foundations
 
-Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/en/stable/classes/class_drawabletexture2d.html), Godot's runtime-modifyable texture (analogous to RenderTexture in Unity, or RenderTargets in Unreal). DrawableTextures have a family of `blit` functions which write an input texture to a section of the DrawableTexture, optionally using a [texture blit shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/texture_blit_shader.html) to dictate the exact way the input texture affects the drawable texture. This blit shader will be where we store our simulation logic. Every frame, we will blit a DrawableTexture2D to itself using our simulation shader.
+Our goal with a 2D texture-based fluid is to have some simulation that can be interacted with and change over time. There are two primary components that will build our simulation: 
+1) a **texture**, functioning as a grid of cells that store some data about the state of the simulation
+2) a **shader**, functioning as a simple ruleset for how each grid cell's data changes over time, typically based on neighboring grid data. 
+
+Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/en/stable/classes/class_drawabletexture2d.html), Godot's runtime-modifyable texture (analogous to RenderTexture in Unity, or RenderTargets in Unreal). DrawableTextures have a family of `blit` functions which write an input texture to a section of the DrawableTexture2D, optionally using a [texture blit shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/texture_blit_shader.html) to dictate the exact way the input texture affects the drawable texture. This blit shader will be where we store our simulation logic. Every frame, we will blit a DrawableTexture2D to itself using our simulation shader.
 
 ## Double-Buffering and Self-Drawing
 
@@ -93,6 +99,6 @@ Importantly, when blitting some input texture to our simulation texture, we shou
 
 This, using a simple radial GradientTexture2D whipped up in Godot lets us paint a blurry circle around our player's position onto the "fluid" surface. 
 
-(video here? forgot to capture, would be a small pain to setup but I think the demos for this section are pretty weak atm)
+<video style="display: block; margin: 0 auto;" src="../../../assets/images/fluids/draw_persistent.mp4" autoplay muted loop controls width="75%"></video>
 
 It's cool that we've got a texture we can draw to over time, but it's a bit boring! **[Check out Part 2]({% post_url 2016-8-27-fluids-2-simulations %})** of this series, where we'll build up some complex fluid advection and wave propagation simulations.
