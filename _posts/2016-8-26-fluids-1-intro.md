@@ -2,11 +2,11 @@
 layout: post
 title: Fluids 1
 description: Setting up texture simulation in Godot
-image: assets/images/fluids/fluids-1-cover.png
+image: assets/images/fluids/fluids1gif.gif
 published: true
 ---
 
-For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I wanted to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". This past November 2026 I decided to take a break from my long-running project and take a stab at it. Here I'll document my journey to an interactive, texture-based fluid simulation.
+For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I wanted to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". Here I'll document my journey to an interactive, texture-based fluid simulation.
 
 (put a peek at the final result here)
 
@@ -34,12 +34,12 @@ Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/e
 
 ## Double-Buffering and Self-Drawing
 
-The first problem you'll run into when trying to stand this up is that generally its not a good idea to write to the same texture you're reading from in a shader. In fact, usually your graphics pipeline straight up won't let you. In Godot, you'll get an error if you tell a DrawableTexture2D to blit to itself. Even if you could, it would be a bad idea because of race conditions as a result of GPU parallelism - the GPU processes all pixels in a shader at the same time on parallel threads, and some threads will complete before others non-deterministically. If each pixel cares about the state of other pixels (i.e. its neighbors), then for some pixels you'll be reading previous-frame's data, and for others you'll be reading next-frame's data that you already wrote to in this pass. Bad idea on all fronts. (NOTE that this is not a hard limitation w/ compute shaders, and approaches like red-black checkerboard parallelism can avoid race conditions, but thats *beyond the scope of this article*.)
+Generally its not a good idea to write to the same texture you're reading from in a shader. In fact, usually your graphics pipeline straight up won't let you. In Godot, you'll get an error if you tell a DrawableTexture2D to blit to itself. Even if you could, it would be a bad idea because of race conditions as a result of GPU parallelism - the GPU processes all pixels in a shader at the same time on parallel threads, and some threads will complete before others non-deterministically. If each pixel cares about the state of other pixels (i.e. its neighbors), then for some pixels you'll be reading previous-frame's data, and for others you'll be reading next-frame's data that you already wrote to in this pass. Bad idea on all fronts. (NOTE that this is not a hard limitation w/ compute shaders, and approaches like red-black checkerboard parallelism can avoid race conditions, but thats *beyond the scope of this article*.)
 
 
 ![A diagram illustrating how double-buffering works. A figure translates to the right with each step.](../../../assets/images/fluids/double_buffering_diagram.png)
 
-The solution is **double-buffering**, also known as ping-pong buffering. The above diagram illustrates the core concept, where the shader takes the input texture and moves its pixels to the right in the output texture. Essentially you have two textures that play leapfrog with one another, each taking turns being the "next" and the "previous". Below is an outline of what the core of our double-buffered texture simulation loop looks like in GDScript. Ping write to pong through the blit material, then pong writes to ping through the blit material, etc.
+The solution is **double-buffering**, also known as ping-pong buffering. The above diagram illustrates the core concept, where the shader takes the input texture and moves its pixels to the right in the output texture. Essentially you have two textures that play leapfrog with one another, each taking turns being the "next" and the "previous". Below is an outline of what the core of our double-buffered texture simulation loop looks like in GDScript. Ping writes to pong through the blit material, then pong writes to ping through the blit material, etc.
 
 ```gdscript
 @export var simulation_blit_material : ShaderMaterial
@@ -77,7 +77,7 @@ void blit() {
 }
 ```
 
-We also want to be able to pass in arbitrary data from outside the simulation, such as the player wading through the water. For the time being, we will do this by drawing an image to the simulation texture based on the position of our character and the position & orientation of the fluid surface. The `DrawableTexture2D.blit_rect()` function is great to this end, because you can specify the exact location and size of the image you want to draw. This requires you to do a bit of transform math to convert the position of your object to a position. Here's the one I wrote for this project, which assumes we're drawing to Godot's PlaneMesh on a MeshInstance3D
+We also want to be able to pass in arbitrary data from outside the simulation, like when the player wades through the water and leaves a trail in their wake. For the time being, we will do this by drawing an image to the simulation texture based on the position of our character and the position & orientation of the fluid surface. The `DrawableTexture2D.blit_rect()` function is great to this end, because you can specify the exact location and size of the image you want to draw. This requires you to do a bit of transform math to convert the position of your object in worldspace to a position in UV (texture) space. Here's the one I wrote for this project, which assumes we're drawing to Godot's PlaneMesh on a MeshInstance3D
 
 ```gdscript
 extends MeshInstance3D
@@ -89,7 +89,7 @@ func get_draw_rect(radius : float) -> Rect2: #radius is in pixels
 	
   var local_pos3 : Vector3 = to_local(player.global_position)
   var local_pos = Vector2(local_pos3.x, local_pos3.z)
-  # origin is in the center on a plane, but is in the top left corner in UV coordinate space.
+  # origin is center on a plane in localspace, but is top left corner in UV space.
   local_pos += plane_size / 2 
   # drawable_size is the width of the drawable texture (assuming square)
   var texture_pos : Vector2 = local_pos * drawable_size / plane_size
