@@ -6,7 +6,7 @@ image: assets/images/fluids/fluids-1-cover.png
 published: true
 ---
 
-For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I was curious to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". Here I'll document my journey to an interactive, texture-based fluid simulation.
+For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I wanted to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". This past November 2026 I decided to take a break from my long-running project and take a stab at it. Here I'll document my journey to an interactive, texture-based fluid simulation.
 
 (put a peek at the final result here)
 
@@ -16,13 +16,13 @@ This article, Part 1, primarily walks through initial setup of a double-buffered
 
 ## Basic Fluid Visuals
 
-I figured I'd start with something easy to *dip my toes in*. I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials just so happen to be a guide to a simple water material.
+I figured I'd start with something easy to... *dip my toes in* (sorry). I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials just so happen to be a guide to a simple water material, and are a great starting point visually.
 
 <video src="../../../assets/images/fluids/basic_noninteractive.mp4" autoplay muted loop controls width="100%"></video>
 
-This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to make a little shoreline effect, as well as changing the color of the water based on the "depth" to have better control of what shallows & depths look like. As an aside, I found Godot's variant of GLSL is pretty flexible, & while I work much faster with Unreal's material graph, writing shaders in Godot comes pretty naturally, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders for i.e. Unity w/ CG/HLSL in Visual Studio did not.
+This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to make a shoreline effect and give deeper areas a deeper blue. As an aside, I found Godot's variant of GLSL is pretty flexible, & and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders CG/HLSL with Visual Studio for Unity did not.
 
-This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it. Waves here are just scrolling heightmap noise and do not come from object motion or interact when hitting a surface. Displacement, currents, splashing, etc. that would be expected from a real fluid aren't modeled here.
+This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it, and without doing some sort of texture simulation that would be impossible. Waves here are just scrolling heightmap noise and do not come from object motion or interact when hitting a surface. Displacement, currents, splashing, etc. that would be expected from a real fluid aren't modeled here either.
 
 ## Simulation Foundations
 
