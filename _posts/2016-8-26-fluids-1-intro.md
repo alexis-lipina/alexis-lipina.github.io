@@ -20,9 +20,9 @@ I figured I'd start with something easy to *dip my toes in*. I'm intimately fami
 
 <video src="../../../assets/images/fluids/basic_noninteractive.mp4" autoplay muted loop controls width="100%"></video>
 
-This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to 1) blend between a "shallow" and "deep" color, and 2) make a little ripple/shoreline effect. Godot's variant of GLSL is pretty flexible, & while I work much faster with Unreal's material graph, writing shaders in Godot comes pretty naturally, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders for i.e. Unity w/ CG/HLSL in Visual Studio did not.
+This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to make a little shoreline effect, as well as changing the color of the water based on the "depth" to have better control of what shallows & depths look like. As an aside, I found Godot's variant of GLSL is pretty flexible, & while I work much faster with Unreal's material graph, writing shaders in Godot comes pretty naturally, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders for i.e. Unity w/ CG/HLSL in Visual Studio did not.
 
-This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it. There's no waves, displacement, currents, splashing, etc. that would be expected from a real fluid.
+This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it. Waves here are just scrolling heightmap noise and do not come from object motion or interact when hitting a surface. Displacement, currents, splashing, etc. that would be expected from a real fluid aren't modeled here.
 
 ## Simulation Foundations
 
@@ -34,9 +34,12 @@ Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/e
 
 ## Double-Buffering and Self-Drawing
 
-The first problem you'll run into when trying to stand this up is that generally its not a good idea to write to the same texture you're reading from in a shader. In fact, usually your graphics pipeline straight up won't let you. In Godot, you'll get an error if you tell a DrawableTexture2D to blit to itself. Even if you could, it would be a bad idea because of race conditions as a result of GPU parallelism. If each pixel cares about the state of other pixels (i.e. its neighbors), then for some pixels you'll be reading previous-frame's data, and for others you'll be reading next-frame's data that you already wrote to in this pass. Bad idea on all fronts. (NOTE that this is not a hard limitation w/ compute shaders, and approaches like red-black checkerboard parallelism can avoid race conditions, but thats *beyond the scope of this article*.)
+The first problem you'll run into when trying to stand this up is that generally its not a good idea to write to the same texture you're reading from in a shader. In fact, usually your graphics pipeline straight up won't let you. In Godot, you'll get an error if you tell a DrawableTexture2D to blit to itself. Even if you could, it would be a bad idea because of race conditions as a result of GPU parallelism - the GPU processes all pixels in a shader at the same time on parallel threads, and some threads will complete before others non-deterministically. If each pixel cares about the state of other pixels (i.e. its neighbors), then for some pixels you'll be reading previous-frame's data, and for others you'll be reading next-frame's data that you already wrote to in this pass. Bad idea on all fronts. (NOTE that this is not a hard limitation w/ compute shaders, and approaches like red-black checkerboard parallelism can avoid race conditions, but thats *beyond the scope of this article*.)
 
-The solution is **double-buffering**, also known as ping-pong buffering. Essentially you have two textures that play leapfrog with one another, each taking turns being the "next" and the "previous". Below is an outline of what the core of our double-buffered texture simulation loop looks like in GDScript. Ping write to pong through the blit material, then pong writes to ping through the blit material, etc.
+
+![A diagram illustrating how double-buffering works. A figure translates to the right with each step.](../../../assets/images/fluids/double_buffering_diagram.png)
+
+The solution is **double-buffering**, also known as ping-pong buffering. The above diagram illustrates the core concept, where the shader takes the input texture and moves its pixels to the right in the output texture. Essentially you have two textures that play leapfrog with one another, each taking turns being the "next" and the "previous". Below is an outline of what the core of our double-buffered texture simulation loop looks like in GDScript. Ping write to pong through the blit material, then pong writes to ping through the blit material, etc.
 
 ```gdscript
 @export var simulation_blit_material : ShaderMaterial
