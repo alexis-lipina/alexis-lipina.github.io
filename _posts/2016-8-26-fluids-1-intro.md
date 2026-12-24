@@ -26,11 +26,11 @@ This is a good example of the interactive limitations of non-simulated fluids. M
 
 ## Simulation Foundations
 
-Our goal with a 2D texture-based fluid is to have some simulation that can be interacted with and change over time. There are two primary components that will build our simulation: 
-1) a **texture**, functioning as a grid of cells that store some data about the state of the simulation
-2) a **shader**, functioning as a simple ruleset for how each grid cell's data changes over time, typically based on neighboring grid data. 
+Our goal with a 2D texture-based fluid is to have some fluid-feeling simulation that can be interacted with and change over time. There are two primary foundational components that will build our simulation: 
+1. a **texture**, functioning as a grid of cells that store some data about the state of the simulation
+2. a **shader**, functioning as a simple ruleset for how each grid cell's data changes over time, typically based on neighboring grid data. 
 
-Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/en/stable/classes/class_drawabletexture2d.html), Godot's runtime-modifyable texture (analogous to RenderTexture in Unity, or RenderTargets in Unreal). DrawableTextures have a family of `blit` functions which write an input texture to a section of the DrawableTexture2D, optionally using a [texture blit shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/texture_blit_shader.html) to dictate the exact way the input texture affects the drawable texture. This blit shader will be where we store our simulation logic. Every frame, we will blit a DrawableTexture2D to itself using our simulation shader.
+Our texture will need to be a [DrawableTexture2D](https://docs.godotengine.org/en/stable/classes/class_drawabletexture2d.html), Godot's runtime-modifyable texture (analogous to RenderTexture in Unity, or RenderTargets in Unreal). DrawableTextures have a family of `blit` functions which write an input texture to a section of the DrawableTexture2D, optionally using a [texture blit shader](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/texture_blit_shader.html) to dictate the exact way the input texture affects the drawable texture. This texture blit shader will be where we store our simulation logic. Every frame, we will blit a DrawableTexture2D to itself using our simulation shader.
 
 ## Double-Buffering and Self-Drawing
 
