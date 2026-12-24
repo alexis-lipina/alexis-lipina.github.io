@@ -16,13 +16,13 @@ This article, Part 1, primarily walks through initial setup of a double-buffered
 
 ## Basic Fluid Visuals
 
-I figured I'd start with something easy to... *dip my toes in* (sorry). I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials just so happen to be a guide to a simple water material, and are a great starting point visually.
+I figured I'd start with something easy to... *dip my toes in* (sorry). I'm intimately familiar with Unreal's VFX & material system, but Godot is a new beast, so I just followed their [first](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_first_3d_shader.html) and [second](https://docs.godotengine.org/en/stable/tutorials/shaders/your_first_shader/your_second_3d_shader.html) 3D shader tutorials to familiarize myself with the engine. Lucky for me, these tutorials result in a simple water material, which is a great starting point for this project.
 
 <video src="../../../assets/images/fluids/basic_noninteractive.mp4" autoplay muted loop controls width="100%"></video>
 
-This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to make a shoreline effect and give deeper areas a deeper blue. As an aside, I found Godot's variant of GLSL is pretty flexible, & and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders CG/HLSL with Visual Studio for Unity did not.
+This is just a subtle modification of what their shader guide leads you to create. Here I made the shader transparent and read scenedepth to make a shoreline effect and give shallow areas a lighter blue. As an aside, I found Godot's variant of GLSL is pretty flexible, and the built-in shader editor has a lot of autocomplete/intellisense niceties that writing shaders in CG/HLSL with Visual Studio for Unity did not.
 
-This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it, and without doing some sort of texture simulation that would be impossible. Waves here are just scrolling heightmap noise and do not come from object motion or interact when hitting a surface. Displacement, currents, splashing, etc. that would be expected from a real fluid aren't modeled here either.
+This is a good example of the interactive limitations of non-simulated fluids. Moving the ball around has no effect on the water, aside from the little screenspace "shoreline" outline that follows it. More sophisticated wave behavior is impossible without a simulation. Waves here are just scrolling heightmap noise and do not come from object motion or interact when hitting a surface. Displacement, currents, splashing, and other effects that would be expected from a real fluid aren't modeled here either.
 
 ## Simulation Foundations
 
