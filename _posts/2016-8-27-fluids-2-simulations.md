@@ -8,7 +8,7 @@ published: true
 
 ## Texture Simulations
 
-Currently, our simulation blit shader does nothing at all with each simulation step. A good starting point is to implement some sort of texture-space motion effect, just as a proof-of-concept for an iterative simulation. Before seeing what existing solutions are out there, I decided to try to write my own from first principles, to very limited effect. 
+Currently, our simulation blit shader does nothing at all with each simulation step. A good starting point is to implement some sort of texture-space motion effect, just as a proof-of-concept for an iterative simulation.
 
 <video src="../../../assets/images/fluids/lateral_walk.mp4" autoplay muted loop controls width="100%"></video>
 
@@ -26,10 +26,13 @@ This results in a simple scrolling effect, a bit like a very simple river or con
 ---
 
 <video src="../../../assets/images/fluids/heightmapwalk_radial.mp4" autoplay muted loop controls width="100%"></video>
-This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
-<br><br>
-There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).
 
+
+<div class="row">
+  <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
+  <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).</p>
+  <br><br><p>(Do we bring up the concept of a "kernel" here?)</p>
+</div>
 
 <details class="accordion">
   <summary>/// Click to expand shader code</summary>
@@ -75,7 +78,7 @@ vec4 heightmap_walk(vec2 uv) {
 </details>
 ---
 <video src="../../../assets/images/fluids/heightmapwalk_noise.mp4" autoplay muted loop controls width="100%"></video>
-This runs the same slope-walking shader, but with a perlin noise heightmap texture instead. Isn't it neat how it "clears away" area in chunks like that?  That's the thing I love and hate about working with emergent phenomena like this - its very hard to predict what effects a change to a rule will have on emergent behavior. Figuring out why something is wrong is quite difficult, but in doing things wrong you find all sorts of fun surprises that might be useful for other purposes.
+This runs the same slope-walking shader, but with a perlin noise heightmap texture instead. Isn't it neat how it "clears away" area in chunks like that?  That's the thing I love and hate about working with emergent phenomena like this - its very hard to predict how a change to a rule will change emergent behavior. Figuring out why something is wrong is quite difficult, but in doing things wrong you find all sorts of fun surprises that might be useful for other purposes.
 
 <video src="../../../assets/images/fluids/gaussian_blur.mp4" autoplay muted loop controls width="100%"></video>
 I also implemented a very simple neighbor-blur to roughly simulate diffusion over time, somewhat similar to how a gas might diffuse.
@@ -92,11 +95,18 @@ vec4 neighbor_blur(vec2 uv) {
 }
 ```
 
-But enough fooling around - we want to make a fluid sim! On to bigger and scarier stuff. 
+<div class="row">
+  <p><span class="image right"><img src="https://upload.wikimedia.org/wikipedia/commons/1/19/2D_Convolution_Animation.gif" alt="An animation illustrating how a convolutional kernel is applied." /></span>
+  For a lot of these effects you'll notice we've been sampling adjacent cells and performing some math on those cells to create the new value in our current cell. In the above example, we sample the pixels above, below and to the sides of the current pixel, in a plus shape. This pattern of a shape we "slide along" a texture pixel-by-pixel is called a <b>kernel</b>, technically a convolutional kernel. 
+  <br><br>A <b>kernel</b> is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the *gaussian kernel*, which can be used to smooth out an image, or a *laplacian kernel* which can be used to detect edges in images.
+  <br><br>(We may want to show an example of how this'd look with a 5x5 gaussian kernel)
+  </p>
+</div>
+
 # Wave Propagation
 
 <!--Our fluid is looking a bit flat right now though, and a good fluid should have some surface motion going on when you move around in it. Sadly, the sim we've got right now is good for handling *mixing* fluids like you would making a latte, but doesn't really simulate the motion of surface waves on a fluid. Below takes the fluid sim texture and offsets the vertex of the mesh downward based on mass quantity.-->
-Initially I set about implementing a **fluid advection** system, but in retrospect I definitely should have started with waves, for their relative simplicity, so that'll be what we cover next. Surface waves & surface distortion generally is one of the more expected behaviors of a good interactive fluid in a game - wakes behind moving objects, ripples from raindrops, etc. Thankfully, this effect is actually not terribly difficult to implement as a simulation.
+Initially I set about implementing a **fluid advection** system next, but in retrospect I definitely should have started with waves for their relative simplicity, so that'll be what we cover next. Surface waves are expected of any good interactive fluid in a game - wakes behind moving objects, ripples from raindrops, etc. Thankfully, this effect is actually not terribly difficult to implement as a simulation.
 
 <!--
 <video src="../../../assets/images/fluids/shadertoy_fluid_heightfield.mp4" autoplay muted loop controls width="100%"></video>
@@ -111,17 +121,16 @@ Here's what our texture will do. Each grid cell stores 2 values - it's **positio
  
  The simulation follows a few rules:
  - **Cells try to rise to meet the average of their adjacent cells.** Specifically, every simulation step, a cell's velocity is modified by the position of its adjacent cells relative to its position. If adjacent cells are generally above the current cell's position, we want to accelerate up to meet them. This acceleration is important because it creates the oscillating behavior we want to see in wave ripples - we want a cell to "overshoot" its target average a bit so that it rebounds. 
-     - We'll be using a **kernel** to sample the adjacent cells. A **kernel** is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the *gaussian kernel*, which can be used to smooth out an image, or a *laplacian kernel* which can be used to detect edges in images. Here, our goal is to weight by distance to increase the effect of closer pixels relative to more distant pixels. We'll use the kernel below to allow us to sample corner pixels, but decrease their weight so that the wave effect approximates a circle despite the simulation being made out of square cells. 0.707 here being √2 / 2, the inverse of the distance from the center pixel to the corner pixel.
+     -We'll be using a kernel here. We want to weight influence by distance to increase the effect of closer pixels relative to more distant pixels. The kernel below allows us to sample corner pixels, but decrease their weight so that the wave effect approximates a circle despite the simulation being made out of square cells. 0.707 here is √2 / 2, the inverse of the distance from the center pixel to the corner pixel.
       ```
       0.707  1.000  0.707
       1.000    +    1.000
       0.707  1.000  0.707
       ```
 
+ - **Cell velocity changes cell position.** Easy - `position += velocity * timestep` - but shaders dont typically have timestep built-in. Here we will use a constant timestep (1/100, 1/60, etc.) for simplicity & consistency's sake (different timesteps produce different behavior), but you can pass in delta-time if you'd like more framerate-independent behavior.
 
- - **Cells position is changed by its velocity.** Easy - `position += velocity * timestep` - but shaders dont typically have timestep. Here we will use a constant timestep for simplicity & consistency's sake (different timesteps produce different behavior), but you can pass in delta-time if you'd like more framerate-independent behavior.
-
- - **Damp position over time.** Also easy - `position *= 0.98`. This simulates loss of energy due to friction and generally improves the stability of the simulation. We do this by multiplying by a value just shy of 1.0 every frame, to bring the position slowly back to 0 over time. Values closer to 1 will feature waves that propagate for a longer time, while lower values will make waves dissipate quickly.
+ - **Damp position over time.** Also easy - `position *= 0.98`. This simulates loss of energy to friction and generally improves the stability of the simulation. We do this by multiplying position by a value just shy of 1.0 every frame, to bring the position slowly back to 0 over time. Values closer to 1 will feature waves that propagate for a longer time, while lower values will make waves dissipate quickly.
 
  ...and thats it! Below you can see the simulation in action.
 
@@ -129,34 +138,34 @@ Here's what our texture will do. Each grid cell stores 2 values - it's **positio
 
 (PUT THE CODE HERE BUD)
 
-Fortunately, because we clamp-filter the texture (UV samples outside [0,0]....[1,1] range get clamped to that range), we get reflective walls for free! This is because sampling values outside of the boundary essentially samples the value at the boundary, which creates a "reflecting" wave of the same magnitude as the incoming wave for grid cells at the boundary.
+Fortunately, because we clamp-filter the texture (UV samples outside [0,0]....[1,1] range get clamped to that range), we get reflective walls for free! This is because sampling values outside of the boundary essentially samples the value *at* the boundary, which kinda creates an illusory "reflecting" wave of the same magnitude as the incoming wave for grid cells at the boundary. (explanation kinda sucks. maybe needs visual? show how clamp filtering samples outside of bounds? come to think of it, what if we did "reflect" filtering?)
 
-Something that wasn't intuitive for me is that waves do not destroy each other when they collide - they interfere when superimposed, but pass through each other unimpeded. Why would a cell that's been hit with two different waves "know" about both? Realizing that the velocity is positive in front of the wave crest and negative behind the wave crest, and therefore the wave's data is spread out over time, helped me understand. I found it helpful to draw the velocity to illustrate exactly why that happens. In the video below, green indicates an upward velocity, and red indicates a downward velocity. Height is still driven by position. Pay close attention to the edge of the simulation plane as the two wavefronts' crests approach and pass through each other. 
+Something that wasn't intuitive for me is that waves do not destroy each other when they collide - they interfere when superimposed, but pass through each other unimpeded. Why would a cell that's been hit with two different waves "know" about both? Realizing that the velocity is positive in front of the wave crest and negative behind the wave crest, and therefore the wave's data is spread out over more space & biased in the direction of its motion helped me understand. I found it helpful to draw the velocity to illustrate exactly why that happens. In the video below, red indicates an upward velocity, and green indicates a downward velocity. Pay close attention to the edge of the simulation plane as the two wavefronts' crests approach and pass through each other. 
 
 <video src="../../../assets/images/fluids/waves_velocity.mp4" autoplay muted loop controls width="100%"></video>
-
-(hey dipshit your colors are inverted)
 
 (this may still fail to make the reason energy waves pass through each other intuitive. A better / step by step visualization may be necessary)
 
 # Fluid Mixing
 
-Waves are cool, but one of my bigger goals with this project was to simulate of the mixture of two fluids. I wanted to be able to "deposit" some fluid into another, like milk poured into coffee. I figured this would involve storing some quantity of the mixed-in fluid in each position, and the velocity of the fluid, where you'd get cool emergent vortex patterns and natural-looking flow. A friend of mine pointed me at Sebastian Lague, a YouTuber who's videos are both very entertaining and informative explorations of simulations. His smoke video is precisely what I was hoping to accomplish with my texture-based fluid sim.
+Waves are cool, but one of my bigger goals with this project was to simulate of the mixture of two fluids. I wanted to be able to "deposit" some fluid into another, like milk poured into coffee. I imagined that at each pixel we would store 1) some quantity of the mixed-in fluid, and 2) the velocity of the fluid. Ideally, the simulation would result in cool emergent vortex patterns and natural-looking flow. A friend of mine pointed me at Sebastian Lague, a YouTuber who's videos are both very entertaining and informative explorations of simulations. His smoke video is precisely what I was hoping to accomplish with my texture-based fluid sim.
 
 <div style="position:relative;padding-top:56.25%;">
     <iframe src="https://www.youtube.com/embed/Q78wvrQ9xsU" frameborder="0" allowfullscreen
       style="position:absolute;top:0;left:0;width:100%;height:100%;"></iframe>
 </div>
 
-This video was a great introduction to core fluid simulation concepts, however I confess to have been a bit overwhelmed at the prospect of replicating his work. There's certainly a lot of shader code there, and I didn't want to just copy a huge volume of code wholecloth without understanding what it was doing. His simulation is also extremely realistic, and I was curious if there was a simpler algorithm that might not *perfectly* model real fluid behavior, but would still *feel* like it does while ideally being much more performant and legible.
+This video was a great introduction to **fluid advection**, the motion of properties in a fluid, however I confess to have been a bit overwhelmed at the prospect of replicating his work, for a few reasons.
+1. There's a lot of shader code there, and I didn't want to just copy a huge volume of code wholecloth without understanding what it was doing. 
+2. His simulation is also extremely realistic. I was curious if there was a simpler algorithm that might not *perfectly* model real fluid behavior, but would still *feel* like it does while ideally being much more performant and, importantly, legible to me.
 <br><br>
 I eventually landed on [this article by Andy Green](https://andytech.art/playing-with-runtime-fluid-simulation), which offers peek at several approaches for simple, performant & constrained implementations of "fluid-y" behavior that, while not strictly realistic, are still interactive & responsive to the game world. 
 <br><br>
-In his article, Andy Green references Wyatt Flanders' "Me And My Neighborhood" [shadertoy](https://www.shadertoy.com/view/WtsSz2) and [PDF explainer](https://wyattflanders.com/MeAndMyNeighborhood.pdf), which is such an elegantly minimalist implementation and explanation of fluid simulation. I shamelessly made a shader based on it, with some subtle modifications to suit Godot's GLSL (i.e. bilinear filtering and 0...1 UVs instead of integer pixel coords).
+In his article, Andy Green references Wyatt Flanders' "Me And My Neighborhood" [shadertoy](https://www.shadertoy.com/view/WtsSz2) and [PDF explainer](https://wyattflanders.com/MeAndMyNeighborhood.pdf), which is such an elegantly minimalist implementation and explanation of fluid simulation. I shamelessly made a shader based on it, with some subtle modifications to suit Godot's GLSL (i.e. enabling bilinear filtering, and GLSL's 0...1 UV coordinatess instead of integer coordinates).
 
 <video src="../../../assets/images/fluids/shadertoy_fluid_mixing.mp4" autoplay muted loop controls width="100%"></video>
 
-This simulation is not perfect, in some ways that are apparent here. You might notice for example that some areas become more black than the base black initial color of the texture - this is because this simulation allows for "negative" fluid mass, and outputting a negative color value in a lit surface shader appears to cut into diffuse lighting (A thing I didn't know you could do in godot! Could be leveraged to make some cool effects...)
+This simulation is not perfect, in some ways that are apparent here. You might notice for example that some areas become more black than the base black initial color of the texture. This is because this simulation as written allows for "negative" fluid mass, and outputting a negative color value in a lit surface shader appears to cut into diffuse lighting (A thing I didn't know you could do in godot! Could be leveraged to make some cool effects...)
 <br><br> 
 That said, this shader is perfect for what we're doing here. Its interactive and it moves in a way that feels fluidic, even featuring emergent vortices. It's also very easy to read (for a fluid sim) and each part does a very clear job, making it much easier to start messing with different properties to try to get different behavior to happen. Below I've put Wyatt's fluid sim as I've modified it to work in a Godot blit shader, in case anyone wants to build on it (blend_disabled and filter_linear are necessary for this to work well!)
 
@@ -234,8 +243,10 @@ void blit() {
 </details>
 (editorial note - mixed usage of "grid cells" and "pixels" here. pick one. also inconsistent use of bolding and quotation marks to emphasize. kinda hard to read without chunking "this pixel" for example but)
 
-One technique this sim uses is called **reverse advection**, a technique a lot of grid-based fluid sims use to simulate motion. Each grid cell in this sim stores its velocity, pressure, and (roughly)mass. Your first reflex when writing a fluid sim might be to take each grid cell's velocity, and "push" that cells data to another cell based on that velocity. This would be **forward advection** - advection meaning the movement of a quantity in a fluid.
+One technique this sim uses is called **reverse advection**, a technique a lot of grid-based fluid sims use to simulate motion. Each grid cell in this sim stores its velocity, pressure, and "mass", or whatever quantity you want moved around in the fluid (i.e. temperature). Your first reflex when writing a fluid sim might be to take each grid cell's velocity, and "push" that cells data to another cell based on that velocity. This would be **forward advection**.
 <br><br>
-Unfortunately, shaders don't work like that. A fragment/pixel shader is designed to write to the current pixel, a constraint imposed by GPU parallel processing of pixels. You can't just jump to another pixel position and write data to it in a shader - even if you could, you would run into race conditions where other "source" pixels might want to write to that "destination" pixel. "Scatter" operations - operations that take **this pixel** and throw it to some arbitrary other pixel - are not possible to do in typical shaders. (An exception is compute shaders, but we aren't doing that right now!) 
+Unfortunately, shaders don't work like that. A fragment/pixel shader is designed to write to the current pixel, a constraint imposed by GPU parallel processing of pixels. You can't just jump to another pixel position and write data to it in a shader. Even if you could, you would run into race conditions where other "source" pixels might want to write to that "destination" pixel. **Scatter operations** - operations that take **this pixel** and throw it to some arbitrary other pixel - are not possible to do in typical shaders. (An exception is compute shaders, but we aren't doing that right now!) 
 <br><br>
-Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a "gather" operation (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
+Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation* (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
+
+You might ask why we don't just sample adjacent pixels when advecting velocity, but this significantly limits the "top speed" of pixels in our fluid. (does our fluid actually work when velocity samples further than 1px away?)
