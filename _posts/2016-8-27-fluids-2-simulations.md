@@ -156,10 +156,11 @@ Waves are cool, but one of my bigger goals with this project was to simulate of 
 </div>
 
 This video was a great introduction to **fluid advection**, the motion of properties in a fluid, however I confess to have been a bit overwhelmed at the prospect of replicating his work, for a few reasons.
-1. There's a lot of shader code there, and I didn't want to just copy a huge volume of code wholecloth without understanding what it was doing. 
-2. His simulation is also extremely realistic. I was curious if there was a simpler algorithm that might not *perfectly* model real fluid behavior, but would still *feel* like it does while ideally being much more performant and, importantly, legible to me.
-<br><br>
-I eventually landed on [this article by Andy Green](https://andytech.art/playing-with-runtime-fluid-simulation), which offers peek at several approaches for simple, performant & constrained implementations of "fluid-y" behavior that, while not strictly realistic, are still interactive & responsive to the game world. 
+  1. There's a lot of shader code there, and I didn't want to just copy a huge volume of code wholecloth without understanding what it was doing. 
+  2. His simulation is also extremely realistic. I was curious if there was a simpler algorithm that might not *perfectly* model real fluid behavior, but would still *feel* like it does while ideally being much more performant and, importantly, legible to me.
+
+
+I eventually landed on [this article by Andy Green](https://andytech.art/playing-with-runtime-fluid-simulation), which offers a peek at several approaches for simple, performant & constrained implementations of "fluid-y" behavior that, while not strictly realistic, are still interactive & responsive to the game world. 
 <br><br>
 In his article, Andy Green references Wyatt Flanders' "Me And My Neighborhood" [shadertoy](https://www.shadertoy.com/view/WtsSz2) and [PDF explainer](https://wyattflanders.com/MeAndMyNeighborhood.pdf), which is such an elegantly minimalist implementation and explanation of fluid simulation. I shamelessly made a shader based on it, with some subtle modifications to suit Godot's GLSL (i.e. enabling bilinear filtering, and GLSL's 0...1 UV coordinatess instead of integer coordinates).
 
