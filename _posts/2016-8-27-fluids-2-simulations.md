@@ -27,13 +27,6 @@ This results in a simple scrolling effect, a bit like a very simple river or con
 
 <video src="../../../assets/images/fluids/heightmapwalk_radial.mp4" autoplay muted loop controls width="100%"></video>
 
-
-<div class="row">
-  <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
-  <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).</p>
-  <br><br><p>(Do we bring up the concept of a "kernel" here?)</p>
-</div>
-
 <details class="accordion">
   <summary>/// Click to expand shader code</summary>
   <div class="accordion-content" markdown="1">
@@ -76,6 +69,12 @@ vec4 heightmap_walk(vec2 uv) {
 ```
   </div>
 </details>
+
+<div class="row">
+  <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
+  <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).</p>
+  <br><br><p>(Do we bring up the concept of a "kernel" here?)</p>
+</div>
 ---
 <video src="../../../assets/images/fluids/heightmapwalk_noise.mp4" autoplay muted loop controls width="100%"></video>
 This runs the same slope-walking shader, but with a perlin noise heightmap texture instead. Isn't it neat how it "clears away" area in chunks like that?  That's the thing I love and hate about working with emergent phenomena like this - its very hard to predict how a change to a rule will change emergent behavior. Figuring out why something is wrong is quite difficult, but in doing things wrong you find all sorts of fun surprises that might be useful for other purposes.
@@ -97,9 +96,13 @@ vec4 neighbor_blur(vec2 uv) {
 
 <div class="row">
   <p><span class="image right"><img src="https://upload.wikimedia.org/wikipedia/commons/1/19/2D_Convolution_Animation.gif" alt="An animation illustrating how a convolutional kernel is applied." /></span>
-  For a lot of these effects you'll notice we've been sampling adjacent cells and performing some math on those cells to create the new value in our current cell. In the above example, we sample the pixels above, below and to the sides of the current pixel, in a plus shape. This pattern of a shape we "slide along" a texture pixel-by-pixel is called a <b>kernel</b>, technically a convolutional kernel. 
-  <br><br>A <b>kernel</b> is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the *gaussian kernel*, which can be used to smooth out an image, or a *laplacian kernel* which can be used to detect edges in images.
+  For a lot of these effects you'll notice we've been sampling adjacent cells and performing some math on those cells to create the new value in our current cell. In the above example, we sample the pixels above, below and to the sides of the current pixel, in a plus shape. This pattern of a shape we "slide along" a texture pixel-by-pixel is called a <b>kernel</b>, technically a convolutional kernel.
+  <br><br>A <b>kernel</b> is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the <b>gaussian kernel</b>, which can be used to blur an image, or the <b>laplacian kernel</b> which can be used to sharpen an image. The gif to the right shows a variation of the laplacian/sharpening kernel from <a href="https://en.wikipedia.org/wiki/Kernel_(image_processing)#Details">Wikipedia's article on kernels</a>, a good primer for those unfamiliar. 
+  <br><br>(should this go into greater detail? kernels are cool and a fundamental concept here, but itd be a bit of a tangent and some work to describe well.)
+  <!--
   <br><br>(We may want to show an example of how this'd look with a 5x5 gaussian kernel)
+  <br><br>Fun fact - this "convolution" process, where each pixel looks at nearby pixels using some weighting algorithm, is the same sort of process that drives convolutional neural networks. 
+  -->
   </p>
 </div>
 
