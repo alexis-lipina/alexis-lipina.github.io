@@ -6,6 +6,8 @@ image: assets/images/ShaderOptimizationViewmode.png
 published: true
 ---
 
+This is Part 2 in a series on fluid simulations, covering some different simulations & building up to wave propagation and fluid advection. See **[Part 1]({% post_url 2016-8-26-fluids-1-intro %})** for background & technical setup of ping-pong buffers.
+
 ## Texture Simulations
 
 Currently, our simulation blit shader does nothing at all with each simulation step. A good starting point is to implement some sort of texture-space motion effect, just as a proof-of-concept for an iterative simulation.
@@ -326,4 +328,4 @@ Unfortunately, shaders don't work like that. A fragment/pixel shader is designed
 <br><br>
 Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation** (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
 
-At this point, we've got some good interactive fluidy behavior! We've got both mixing fluids and waves, which respond to player presence and motion. That said, it's currently limited to player presence and motion in a very ad-hoc way. If we want to have other objects interact with the fluid suddenly that creates extra work for us. In **[Part 3, we'll cover a general approach to determining surface intersections]({% post_url 2016-8-27-fluids-2-simulations %})** with arbitrary objects, and use that surface-intersection data to make "edge foam" where objects intersect the fluid, as well as allowing the motion of objects to induce motion in the fluid itself.
+At this point, we've got some good interactive fluidy behavior! We've got both mixing fluids and waves, which respond to player presence and motion. That said, it's currently limited to player presence and motion in a very ad-hoc way. If we want to have other objects interact with the fluid suddenly that creates extra work for us. In **[Part 3, we'll cover a general approach to determining surface intersections]({% post_url 2016-8-28-fluids-3-surface-intersection %})** with arbitrary objects, and use that surface-intersection data to make "edge foam" where objects intersect the fluid, as well as allowing the motion of objects to induce motion in the fluid itself.
