@@ -72,8 +72,8 @@ vec4 heightmap_walk(vec2 uv) {
 
 <div class="row">
   <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
-  <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).</p>
-  <br><br><p>(Do we bring up the concept of a "kernel" here?)</p>
+  <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).
+  <br><br>(Do we bring up the concept of a "kernel" here?)</p>
 </div>
 ---
 <video src="../../../assets/images/fluids/heightmapwalk_noise.mp4" autoplay muted loop controls width="100%"></video>
@@ -139,11 +139,84 @@ Here's what our texture will do. Each grid cell stores 2 values - it's **positio
 
 <video src="../../../assets/images/fluids/waves_position.mp4" autoplay muted loop controls width="100%"></video>
 
-(PUT THE CODE HERE BUD)
+<details class="accordion">
+  <summary>/// Click to expand shader code</summary>
+  <div class="accordion-content" markdown="1">
 
-Fortunately, because we clamp-filter the texture (UV samples outside [0,0]....[1,1] range get clamped to that range), we get reflective walls for free! This is because sampling values outside of the boundary essentially samples the value *at* the boundary, which kinda creates an illusory "reflecting" wave of the same magnitude as the incoming wave for grid cells at the boundary. (explanation kinda sucks. maybe needs visual? show how clamp filtering samples outside of bounds? come to think of it, what if we did "reflect" filtering?)
+```glsl
+shader_type texture_blit;
+render_mode blend_disabled;
 
-Something that wasn't intuitive for me is that waves do not destroy each other when they collide - they interfere when superimposed, but pass through each other unimpeded. Why would a cell that's been hit with two different waves "know" about both? Realizing that the velocity is positive in front of the wave crest and negative behind the wave crest, and therefore the wave's data is spread out over more space & biased in the direction of its motion helped me understand. I found it helpful to draw the velocity to illustrate exactly why that happens. In the video below, red indicates an upward velocity, and green indicates a downward velocity. Pay close attention to the edge of the simulation plane as the two wavefronts' crests approach and pass through each other. 
+uniform sampler2D previous_texture : hint_blit_source0, filter_linear, repeat_disable;
+uniform float motion_induced_wave_scalar = 1.0;
+
+// Loosely based on a shadertoy at https://www.shadertoy.com/view/3lyczW
+const float acceleration_scalar = 30.;
+const float velocity_max = 10.;
+const float position_damping = .99;
+const float velocity_damping = .99;
+
+const int kernel_size = 9;
+const vec2 kernel_offsets[] = {
+  vec2(-1, 1), vec2( 0, 1), vec2( 1, 1),
+  vec2(-1, 0), vec2( 0, 0), vec2( 1, 0),
+  vec2(-1,-1), vec2( 0,-1), vec2( 1,-1)
+};
+const float kernel_weights[] = {
+  0.707,  1.000,  0.707,
+  1.000, -6.828,  1.000,
+  0.707,  1.000,  0.707
+};
+
+const float step_size = 2.5;
+
+const float delta_time = 1.0/100.0; // could pass in dt, but I use a small const for stability
+const bool uses_distance_field = false;
+
+float get_pixel_size() {
+  return 1.0 / float(textureSize(previous_texture, 0).r);
+}
+
+vec2 mirror_uv(vec2 uv) {
+  vec2 m = mod(uv, 2.0);
+  return mix(m, 2.0 - m, step(1.0, m));
+}
+
+vec4 wave_sim(vec2 uv) { // xyzw = (position, velocity, [ ], [ ])
+  vec4 state = texture(previous_texture, uv);
+  float position = state.x;
+  float velocity = state.y;
+  float acceleration = acceleration_scalar * acceleration_scalar * delta_time; 
+  
+  // acceleration induced by the neighbours
+  for(int i = 0; i < kernel_size; ++i) {
+    vec2 neighbor_uv = mirror_uv(uv + step_size * kernel_offsets[i] * get_pixel_size());		
+    float neighbor_position = texture(previous_texture, neighbor_uv).x;
+    velocity += acceleration * kernel_weights[i] * neighbor_position;
+  }
+	
+  // induced waves from moving objects, using the intersection unsigned distance field
+  velocity = clamp(velocity, -velocity_max, velocity_max);    
+  
+  // apply velocity to the position
+  position = clamp(position + delta_time * velocity, -1., 1.);
+    
+	position *= position_damping;
+	velocity *= velocity_damping;
+    
+  return vec4(position, velocity, 0, 0);
+}
+
+void blit() {
+  COLOR0 = wave_sim(UV);
+}
+```
+  </div>
+</details>
+
+Fortunately, having our wave "reflect" off of the walls of our simulation boundary is pretty simple - we just mirror the UV coordinates of neighbor samples if they attempt to sample outside the boundary. This effectively creates a "ghost mirror wave" for any wave that moves towards and intersects a wall. Many shader languages support mirror-repeat texture sampling, but godot only has repeat-enable and repeat-disable, so I implemented a quick mirror utility function you can see above. (visual for why this works?)
+
+Something that wasn't intuitive for me is that waves do not destroy each other when they collide - they interfere when superimposed, but pass through each other unimpeded. I figured, why would a cell that's been hit with two different waves "know" about both and preserve them? Realizing that the velocity is positive in front of the wave crest and negative behind the wave crest, and therefore the wave's data is spread out over more space & biased in the direction of its motion helped me understand. I found it helpful to draw the velocity to illustrate exactly why that happens. In the video below, red indicates an upward velocity, and green indicates a downward velocity. Pay close attention to the edge of the simulation plane as the two wavefronts' crests approach and pass through each other. 
 
 <video src="../../../assets/images/fluids/waves_velocity.mp4" autoplay muted loop controls width="100%"></video>
 
@@ -251,6 +324,6 @@ One technique this sim uses is called **reverse advection**, a technique a lot o
 <br><br>
 Unfortunately, shaders don't work like that. A fragment/pixel shader is designed to write to the current pixel, a constraint imposed by GPU parallel processing of pixels. You can't just jump to another pixel position and write data to it in a shader. Even if you could, you would run into race conditions where other "source" pixels might want to write to that "destination" pixel. **Scatter operations** - operations that take **this pixel** and throw it to some arbitrary other pixel - are not possible to do in typical shaders. (An exception is compute shaders, but we aren't doing that right now!) 
 <br><br>
-Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation* (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
+Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation** (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
 
-You might ask why we don't just sample adjacent pixels when advecting velocity, but this significantly limits the "top speed" of pixels in our fluid. (does our fluid actually work when velocity samples further than 1px away?)
+At this point, we've got some good interactive fluidy behavior! We've got both mixing fluids and waves, which respond to player presence and motion. That said, it's currently limited to player presence and motion in a very ad-hoc way. If we want to have other objects interact with the fluid suddenly that creates extra work for us. In **[Part 3, we'll cover a general approach to determining surface intersections]({% post_url 2016-8-27-fluids-2-simulations %})** with arbitrary objects, and use that surface-intersection data to make "edge foam" where objects intersect the fluid, as well as allowing the motion of objects to induce motion in the fluid itself.
