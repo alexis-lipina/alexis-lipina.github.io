@@ -2,7 +2,7 @@
 layout: post
 title: Fluids 2
 description: Simulations
-image: assets/images/ShaderOptimizationViewmode.png
+image: assets/images/fluids/fluids2gif.gif
 published: true
 ---
 
@@ -73,13 +73,13 @@ vec4 heightmap_walk(vec2 uv) {
 </details>
 
 <div class="row">
-  <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. The texture to the right is the heightmap used in the above animation, where lighter values are "higher" than lower values. Each pixel compares its "height" with its neighboring pixels. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
-  <br><br>There are a lot of other ways this "walking down slope" could be done differently. We could sample diagonals to reduce some of the funky looking aliasing you can see above. We could do without the averaging if we want more abrupt value sliding rather than the smoother "smears" downslope. We could use more sophisticated math to determine the slope and how we read "up-slope" rather than looking at individual pixels as well. Lots of ways to approach this that result in subtly different behavior.
+  <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values slide down a "heightmap" texture, which is a separate texture from the simulation texture. The texture to the right is the heightmap used in the above animation - lighter values are "higher" than lower values. Each simulation pixel uses its UV-position to read its "height" on the heightmap, and compares that with the heights of its neighboring pixels. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages their simulation texture color out with the current color of the pixel.
+  <br><br>There are a lot of other ways this "sliding down slope" could be done differently, and arguably more elegantly - this one's pretty clumsy. We could sample diagonals to reduce some of the funky looking aliasing you can see above. We could use more sophisticated math on neighboring heights to determine the slope and properly read "up-slope" on the simulation texture as well. Lots of ways to approach this that result in subtly different behavior.
   <br><br>(Do we bring up the concept of a "kernel" here? currently this is defined later, but somewhat pertinent here)</p>
 </div>
 ---
 <video src="../../../assets/images/fluids/heightmapwalk_noise.mp4" autoplay muted loop controls width="100%"></video>
-This runs the same slope-walking shader, but uses a perlin noise texture as the heightmap instead. Isn't it neat how it "clears away" area in chunks like that? I did not expect that to happen and it probably indicates my shader isn't working as I expected in this case. That's the thing I love and hate about working with emergent simulations like this though - its very hard to predict how a change to a rule will change emergent behavior. Figuring out why something is wrong is quite difficult, but in doing things wrong you find all sorts of fun surprises that might be useful for other purposes.
+This runs the same slope-sliding shader, but uses a perlin noise texture as the heightmap instead. Isn't it neat how it "clears away" area in chunks like that? I did not expect that to happen and it probably indicates my shader isn't working as I expected in this case. That's the thing I love and hate about working with emergent simulations like this though - its very hard to predict how a change to a rule will change emergent behavior. Figuring out why something is wrong is quite difficult, but in doing things wrong you find all sorts of fun surprises that might be useful for other purposes.
 
 <video src="../../../assets/images/fluids/gaussian_blur.mp4" autoplay muted loop controls width="100%"></video>
 I also implemented a very simple neighbor-blur to roughly simulate diffusion over time, somewhat similar to how a gas might diffuse.
@@ -97,11 +97,11 @@ vec4 neighbor_blur(vec2 uv) {
 ```
 
 <div class="row">
-  <p><span class="image right"><img src="https://upload.wikimedia.org/wikipedia/commons/1/19/2D_Convolution_Animation.gif" alt="An animation illustrating how a convolutional kernel is applied." /></span>
+  <p><span class="image right"><img src="https://upload.wikimedia.org/wikipedia/commons/1/19/2D_Convolution_Animation.gif" title="image courtesy of Wikipedia's article on kernels" alt="An animation illustrating how a convolutional kernel is applied." /></span>
   For a lot of these effects you'll notice we've been sampling adjacent pixels and performing some math on those pixels to create the new value in our current pixel. In the above example, we sample the pixels above, below and to the sides of the current pixel, in a plus shape. This pattern of a shape we "slide along" a texture pixel-by-pixel is called a <b>kernel</b>, technically a convolutional kernel.
-  <br><br>A <b>kernel</b> is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the <b>gaussian kernel</b>, which can be used to blur an image, or the <b>laplacian kernel</b> which can be used to sharpen an image. The gif to the right shows a variation of the laplacian/sharpening kernel from <a href="https://en.wikipedia.org/wiki/Kernel_(image_processing)#Details">Wikipedia's article on kernels</a>, a good primer for those unfamiliar. 
-  <br><br>(should this go into greater detail? kernels are cool and a fundamental concept here, but itd be a bit of a tangent and some work to describe well. Could see showing kernels and results for box blur, gaussian blur, laplacian sharpening, etc)
+  <br><br>A <b>kernel</b> is essentially a grid of pixels centered on the current pixel, typically 3x3, 5x5, etc. with weights assigned to each pixel to produce some biasing effect. Examples are the <b>gaussian kernel</b>, which can be used to blur an image, or the <b>laplacian kernel</b> which can be used to sharpen an image. The gif to the right shows a variation of the laplacian/sharpening kernel from <a href="https://en.wikipedia.org/wiki/Kernel_(image_processing)#Details">Wikipedia's article on kernels</a>. I strongly recommend <a href="https://setosa.io/ev/image-kernels/">this project by Setosa</a> for a more interactive explainer for kernels.
   <!--
+  <br><br>(should this go into greater detail? kernels are cool and a fundamental concept here, but itd be a bit of a tangent and some work to describe well. Could see showing kernels and results for box blur, gaussian blur, laplacian sharpening, etc)
   <br><br>(We may want to show an example of how this'd look with a 5x5 gaussian kernel)
   <br><br>Fun fact - this "convolution" process, where each pixel looks at nearby pixels using some weighting algorithm, is the same sort of process that drives convolutional neural networks. 
   -->
@@ -323,8 +323,15 @@ void blit() {
 </details>
 One technique this sim uses is called **reverse advection**, a technique a lot of grid-based fluid sims use to simulate motion. Each pixel in this sim stores its velocity (rg/xy), pressure (z/b), and "mass" (a/w), or whatever quantity you want moved around in the fluid (i.e. temperature). Your first reflex when writing a fluid sim might be to take each pixel's velocity, and "push" that pixels data to another pixel based on that velocity. This would be **forward advection**.
 <br><br>
-Unfortunately, shaders don't work like that. A fragment/pixel shader is designed to write to the current pixel, a constraint imposed by GPU parallel processing of pixels. You can't just jump to another pixel position and write data to it in a shader. Even if you could, you would run into race conditions where other "source" pixels might want to write to that "destination" pixel. **Scatter operations** - operations that take **this pixel** and throw it to some arbitrary other pixel - are not possible to do in typical shaders. (An exception is compute shaders, but we aren't doing that right now!) 
+Unfortunately, shaders don't work like that. A fragment/pixel shader is designed to write to ONLY the current pixel, a constraint imposed by GPU parallel processing of pixels. You can't just jump to another pixel position and write data to it in a shader. Even if you could, you would run into race conditions where other "source" pixels might want to write to that "destination" pixel. **Scatter operations** - operations that take **this pixel** and throw it to some arbitrary other pixel - are not possible to do in typical shaders. (An exception is compute shaders, but we aren't doing that right now!) 
 <br><br>
 Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation** (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
+
+// NOTE : This section was confusing for both Alice and Ruby. 
+- May deserve a visual aid for reverse advection. 
+- May want to defined Gather & Scatter operations separately. 
+- Definitely need a better explanation of how reverse advection actually works.
+
+# What's Next?
 
 At this point, we've got some good interactive fluidy behavior! We've got both mixing fluids and waves, which respond to player presence and motion. That said, it's currently limited to player presence and motion in a very ad-hoc way. If we want to have other objects interact with the fluid suddenly that creates extra work for us. In **[Part 3, we'll cover a general approach to determining surface intersections]({% post_url 2016-8-28-fluids-3-surface-intersection %})** with arbitrary objects, and use that surface-intersection data to make "edge foam" where objects intersect the fluid, as well as allowing the motion of objects to induce motion in the fluid itself.
