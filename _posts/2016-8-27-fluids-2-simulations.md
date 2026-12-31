@@ -75,7 +75,7 @@ vec4 heightmap_walk(vec2 uv) {
 <div class="row">
   <p><span class="image right"><img src="{% link assets/images/fluids/radial_heightmap_gradient.png %}" alt="" /></span>This one has values walk down a "heightmap" texture. Each pixel looks at its "height" on the heightmap, and its neighboring pixel's "height" on the heightmap. It then takes any pixels that share the highest local elevation (in case more than one share the spot for "highest") and averages them out with the current value of the pixel.
   <br><br>There are a number of other ways this "walking down slope" could be done differently (i.e. we could sample diagonals, we could do without the averaging, use a more sophisticated algorithm to determine the slope).
-  <br><br>(Do we bring up the concept of a "kernel" here?)</p>
+  <br><br>(Do we bring up the concept of a "kernel" here? currently this is expanded later, but somewhat pertinent here)</p>
 </div>
 ---
 <video src="../../../assets/images/fluids/heightmapwalk_noise.mp4" autoplay muted loop controls width="100%"></video>
@@ -226,7 +226,7 @@ Something that wasn't intuitive for me is that waves do not destroy each other w
 
 # Fluid Mixing
 
-Waves are cool, but one of my bigger goals with this project was to simulate of the mixture of two fluids. I wanted to be able to "deposit" some fluid into another, like milk poured into coffee. I imagined that at each pixel we would store 1) some quantity of the mixed-in fluid, and 2) the velocity of the fluid. Ideally, the simulation would result in cool emergent vortex patterns and natural-looking flow. A friend of mine pointed me at Sebastian Lague, a YouTuber who's videos are both very entertaining and informative explorations of simulations. His smoke video is precisely what I was hoping to accomplish with my texture-based fluid sim.
+Waves are cool, but one of my bigger goals with this project was to simulate of the mixture of two fluids. I wanted to be able to "deposit" some fluid into another, like milk poured into coffee, or mud dissipating off someone into water. I imagined that at each pixel we would store 1) some quantity of the mixed-in fluid, and 2) the velocity of the fluid. Ideally, the simulation would result in cool emergent vortex patterns and natural-looking flow. A friend of mine pointed me at Sebastian Lague, a YouTuber who's videos are both very entertaining and informative explorations of simulations. His smoke video is precisely what I was hoping to accomplish with my texture-based fluid sim.
 
 <div style="position:relative;padding-top:56.25%;">
     <iframe src="https://www.youtube.com/embed/Q78wvrQ9xsU" frameborder="0" allowfullscreen
@@ -237,8 +237,7 @@ This video was a great introduction to **fluid advection**, the motion of proper
   1. There's a lot of shader code there, and I didn't want to just copy a huge volume of code wholecloth without understanding what it was doing. 
   2. His simulation is also extremely realistic. I was curious if there was a simpler algorithm that might not *perfectly* model real fluid behavior, but would still *feel* like it does while ideally being much more performant and, importantly, legible to me.
 
-
-I eventually landed on [this article by Andy Green](https://andytech.art/playing-with-runtime-fluid-simulation), which offers a peek at several approaches for simple, performant & constrained implementations of "fluid-y" behavior that, while not strictly realistic, are still interactive & responsive to the game world. 
+I eventually landed on [this article by Andy Green](https://andytech.art/playing-with-runtime-fluid-simulation), which offers a peek at several approaches for simple, performant & constrained implementations of "fluid-y" behavior that, while not strictly realistic, are still interactive & responsive to the game world. I really like [this series of his on "container water"](https://andytech.art/container-water-01) & would like to try my own hand at it sometime. I digress!
 <br><br>
 In his article, Andy Green references Wyatt Flanders' "Me And My Neighborhood" [shadertoy](https://www.shadertoy.com/view/WtsSz2) and [PDF explainer](https://wyattflanders.com/MeAndMyNeighborhood.pdf), which is such an elegantly minimalist implementation and explanation of fluid simulation. I shamelessly made a shader based on it, with some subtle modifications to suit Godot's GLSL (i.e. enabling bilinear filtering, and GLSL's 0...1 UV coordinatess instead of integer coordinates).
 
