@@ -327,11 +327,12 @@ Unfortunately, shaders don't work like that. A fragment/pixel shader is designed
 <br><br>
 Instead, we can take the velocity in our pixel, trace it backwards along the negative of our velocity to get "the pixel where this pixel used to be", and pull its values into **this pixel.** This is reverse advection, and it is a **gather operation** (operations that take arbitrary other pixels and pull them into this pixel) which is much more compatible with a typical shader.
 
-// NOTE : This section was confusing for both Alice and Ruby. 
-- May deserve a visual aid for reverse advection. 
-- May want to defined Gather & Scatter operations separately. 
+```
+// NOTE : This section is confusing! 
+- May want to define Gather & Scatter operations separately from describing forward and reverse advection. 
 - Definitely need a better explanation of how reverse advection actually works.
-
+  - May deserve a visual aid
+```
 # What's Next?
 
 At this point, we've got some good interactive fluidy behavior! We've got both mixing fluids and waves, which respond to player presence and motion. That said, it's currently limited to player presence and motion in a very ad-hoc way. If we want to have other objects interact with the fluid suddenly that creates extra work for us. In **[Part 3, we'll cover a general approach to determining surface intersections]({% post_url 2016-8-28-fluids-3-surface-intersection %})** with arbitrary objects, and use that surface-intersection data to make "edge foam" where objects intersect the fluid, as well as allowing the motion of objects to induce motion in the fluid itself.
