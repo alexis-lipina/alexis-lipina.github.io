@@ -8,7 +8,8 @@ published: true
 
 For a long time I've been fascinated by fluid simulations as a techart problem, and frustrated with minimally-interactive fluids in so many video games. I wanted to explore the broad spectrum between "physically-accurate fluid sim that runs at 2fps and cooks your GPU" and "boring noninteractive planar water with some scrolling heightmaps on it". Here I'll document my journey to an interactive, texture-based fluid simulation.
 
-(put a peek at the final result here)
+<video src="../../../assets/images/fluids/final_look.mp4" autoplay muted loop controls width="100%"></video>
+
 
 This series will be limited to 2D simulations. Initially I was hoping to explore both 2D (texture-based) and 3D (particle-based) approaches to fluid simulation, but as the month went on, it became apparent that 3D was far beyond the scope of what I could meaningfully explore in this timeframe. Besides, I learned there's a surprising amount you can pull off with just 2D textures & shaders. This series assumes some core familiarity with shader programming, though I'll try to explain concepts as we go.
 
